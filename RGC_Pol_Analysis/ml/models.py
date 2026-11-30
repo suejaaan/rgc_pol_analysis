@@ -16,7 +16,7 @@ LOGVAR_MIN, LOGVAR_MAX = -14.0, 2.0      # sigma_P between ~0.001 and ~2.7
 
 
 class PolarizationCNN(nn.Module):
-    def __init__(self, in_channels=2, width=1):
+    def __init__(self, in_channels=2, width=1, dropout=0.0):
         super().__init__()
         c1, c2, c3 = 32 * width, 64 * width, 128 * width
         self.features = nn.Sequential(
@@ -25,7 +25,11 @@ class PolarizationCNN(nn.Module):
             nn.Conv1d(c2, c3, kernel_size=5, padding=2), nn.BatchNorm1d(c3), nn.GELU(),
             nn.AdaptiveAvgPool1d(32),
         )
-        self.trunk = nn.Sequential(nn.Flatten(), nn.Linear(c3 * 32, 128), nn.GELU())
+        # v2 (2026-11-30): optional dropout appended at the END of the trunk (regularisation against fitting the 16
+        # training tunes). Dropout has no weights and sits after the existing layers, so the state_dict keys are
+        # unchanged and checkpoints trained without it still load. dropout=0 -> identical to the original model.
+        self.trunk = nn.Sequential(nn.Flatten(), nn.Linear(c3 * 32, 128), nn.GELU(),
+                                   *([nn.Dropout(dropout)] if dropout > 0 else []))
         self.p_head = nn.Linear(128, 1)
         self.logvar_head = nn.Linear(128, 1)
 
@@ -90,9 +94,11 @@ class InceptionResNet(nn.Module):
         return self.p_head(h).squeeze(-1), self.logvar_head(h).squeeze(-1).clamp(LOGVAR_MIN, LOGVAR_MAX)
 
 
-def build_model(name, in_channels):
+def build_model(name, in_channels, dropout=0.0):
     if name == "cnn":
-        return PolarizationCNN(in_channels)
+        return PolarizationCNN(in_channels, dropout=dropout)   # dropout: v2 option, cnn only
+    if dropout > 0:
+        raise ValueError("--dropout is only implemented for the cnn model")
     if name == "inception":
         return InceptionResNet(in_channels)
     raise ValueError(f"unknown model {name}")
