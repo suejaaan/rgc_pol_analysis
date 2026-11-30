@@ -114,6 +114,7 @@ def make_sweep(f, circuit, P, f0, g, sigma, k, template_x, template):
     s = np.sign(np.sum(absorb)) if pk > 0 else 1.0
     x = (f - f0) * (np.sign(P) if P != 0 else 1.0)
     misfit = np.interp(x, template_x, template) * pk * s
+    misfit -= misfit.mean()      # zero-sum on the sweep grid, as in the library noise (the fitted DC offset takes the mean)
     return full + misfit, A, pk, float(np.sum(absorb))
 
 

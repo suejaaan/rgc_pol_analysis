@@ -4,7 +4,11 @@ Unit of the library = one fitted real event (stage 2, segment-joint circuit). Ev
 kept together and must be drawn together:
   circuit (9: shared Cknob, trim, L0, Rcoil, alpha, Cstray + own U, phi, DC offset), sigma (segment),
   g and f0 (event), k_seg = A (r+1) / P of the segment (amplitude per unit polarization, cc-free),
-  noise = the event's own fit residual minus the signal-correlated misfit template (see below).
+  noise = the event's own fit residual minus the signal-correlated misfit template (see below), with the
+          template made zero-sum on the event's grid. Real residuals sum to zero (the DC offset is fitted); a
+          template with nonzero area would leave -(template area) x sign(source) in the noise, which does not flip
+          when the MC uses the noise for the other sign (an area offset of 0.001-0.003 in P before this fix).
+          The MC adds the same zero-sum template with the sign of its own P.
 The circuit is degenerate (stage 2) and k_seg differs 70x between segments because it belongs to the
 segment's circuit solution: never mix circuit, sigma and k from different segments.
 
@@ -42,6 +46,12 @@ X = np.linspace(-0.30, 0.30, 769)          # signal-frame grid for the template 
 FAIL_SIGMA_KHZ = 29.9                      # new segment failed: sigma ran to its 30 kHz bound
 FAIL_WINGS_UV = 40.0                       # ... or background (wing) residual far above the ~10 uV of good segments
 EXTRA_RMS_FACTOR = 1.5                     # extra record kept if its rms <= 1.5 x its segment's median
+
+
+def template_on_grid(f, f0, P, sign_abs, peak, X, template):
+    """Misfit template on the event's frequency grid, zero-sum (the fitted DC offset absorbs its mean)."""
+    t = np.interp((f - f0) * np.sign(P), X, template) * peak * sign_abs
+    return t - t.mean()
 
 
 def main():
@@ -86,10 +96,8 @@ def main():
     NOISE = np.empty_like(RES)
     expl = []
     for i, r in enumerate(d.itertuples()):
-        x = (F[i] - r.f0) * np.sign(r.P)
         s = np.sign(np.sum(np.load(LD / f"results/stage2/npz_full/event_{r.file[:19]}_{r.index}.npz")["absorb"]))
-        tmpl_ev = np.interp(x, X, template) * PK[i] * s
-        NOISE[i] = RES[i] - tmpl_ev
+        NOISE[i] = RES[i] - template_on_grid(F[i], r.f0, r.P, s, PK[i], X, template)
         reg = np.abs(F[i] - r.f0) < 0.12
         expl.append(1 - np.mean(NOISE[i][reg] ** 2) / np.mean(RES[i][reg] ** 2))
     expl = np.array(expl)
@@ -135,11 +143,10 @@ def main():
             z = np.load(LIB / f"npz_extra/event_{r.file[:19]}_{r.index}.npz")
             pk = float(np.abs(z["absorb"]).max())
             s = np.sign(np.sum(z["absorb"]))
-            xx = (z["f"] - r.f0) * np.sign(r.P)
             Fx.append(z["f"])
             Rx.append(z["resid"])
             PKx.append(pk)
-            Nx.append(z["resid"] - np.interp(xx, X, template) * pk * s)
+            Nx.append(z["resid"] - template_on_grid(z["f"], r.f0, r.P, s, pk, X, template))
             c = np.empty(9)
             sh = segs[r.segment]["shared"]
             c[SF.SHARED_C] = [sh[M.CIRCUIT_NAMES[k]] for k in SF.SHARED_C]
@@ -167,6 +174,7 @@ def main():
         eta=SF.ETA, wq=SF.WQ)
 
     noise_rms = np.sqrt(np.mean(NOISE**2, axis=1))
+
     # spectral colour of the noise: lag-1 autocorrelation (0 = white)
     ac1 = np.array([np.corrcoef(n[:-1], n[1:])[0, 1] for n in NOISE])
     summary = {
@@ -179,6 +187,7 @@ def main():
         "g_label_quantiles_10_50_90": [float(np.quantile(g_arr[lab], q)) for q in (0.1, 0.5, 0.9)],
         "noise_rms_uV_quantiles_10_50_90": [float(np.quantile(noise_rms, q) * 1e6) for q in (0.1, 0.5, 0.9)],
         "noise_lag1_autocorr_median": float(np.median(ac1)),
+        "noise_sum_max_abs_V": float(np.max(np.abs(NOISE.sum(1)))),
         "template_peak_abs_pct": float(np.max(np.abs(template)) * 100),
         "template_explains_horn_residual_power_median": float(np.median(expl[d["is_label"].to_numpy()])),
         "P_fit_range_label": [float(np.abs(P_arr[lab]).min()), float(np.abs(P_arr[lab]).max())],

@@ -1,18 +1,29 @@
-n_labels: 484
+n_labels: 478
+transient_cut:
+  window_h: 24
+  max_dev: 0.05
+  n_removed: 6
+  plateaus_segment_plateau_dev:
+  - - 96
+    - 38
+    - -0.071
+  - - 135
+    - 111
+    - 0.073
 n_pos: 226
-n_neg: 258
+n_neg: 252
 absP_range:
-- 0.3031937320615988
+- 0.3041271329279805
 - 0.5393724287376558
 median_abs_error:
-  err_fit: 0.0047797998129255
-  err_consist: 0.007671682186728685
-  err_circuit: 0.0022585009649333
-  err_model: 0.00731952417061659
+  err_fit: 0.0048006843493048
+  err_consist: 0.00721217991603386
+  err_circuit: 0.00246664260038085
+  err_model: 0.007329572944368508
   err_closure: 0.0027452666184088247
-  err_total: 0.013741779436442746
-median_rel_total: 0.03572780681301538
-p90_rel_total: 0.050437091899170776
+  err_total: 0.014074307185537323
+median_rel_total: 0.03610047631127855
+p90_rel_total: 0.04791834312559502
 closure:
   bias_median: -0.0005708526568621586
   rms_real_noise: 0.0027452666184088247
@@ -25,4 +36,4 @@ model_rel_per_tested_segment:
   133: 0.0536
 sign_vs_online_cc:
   1: 1.0022589109701385
-  -1: 1.0923598629462523
+  -1: 1.0931593442707306

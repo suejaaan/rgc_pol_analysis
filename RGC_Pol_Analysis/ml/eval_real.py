@@ -1,4 +1,4 @@
-"""Real-data validation: run a trained model on the 484 real lineshape-labelled sweeps (label_dataset stage 3).
+"""Real-data validation: run a trained model on the 478 real lineshape-labelled sweeps (label_dataset stage 3).
 
 The real labels carry the same tune split as the MC: labels from the MC test tunes (96, 118, 119) and val tunes
 (105, 135) were never seen in any form in training -> they are the true real-data test. Labels from train tunes

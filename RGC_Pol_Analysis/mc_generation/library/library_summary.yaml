@@ -1,9 +1,9 @@
 n_records: 2316
 by_quality:
-  circuit: 248
+  circuit: 254
   extra: 1349
   extra_new_tune: 235
-  label: 484
+  label: 478
 n_segments: 27
 n_new_tune_segments: 4
 segments_label:
@@ -73,8 +73,8 @@ k_seg:
     k: 0.07302
     rel_spread: 0.0053
   96:
-    k: 0.37857
-    rel_spread: 0.0205
+    k: 0.37865
+    rel_spread: 0.0066
   97:
     k: 0.25239
     rel_spread: 0.025
@@ -118,8 +118,8 @@ k_seg:
     k: 0.31169
     rel_spread: 0.0152
   135:
-    k: 0.35181
-    rel_spread: 0.0247
+    k: 0.35147
+    rel_spread: 0.0178
   154:
     k: 0.19106
     rel_spread: 0.0085
@@ -136,16 +136,17 @@ k_seg:
     k: 0.0803
     rel_spread: 0.1798
 g_label_quantiles_10_50_90:
-- 0.00100000000092114
-- 0.0027741637362828997
-- 0.01845535162732561
+- 0.00100000000079232
+- 0.0026899179847837
+- 0.01830089715732144
 noise_rms_uV_quantiles_10_50_90:
-- 9.233230277620846
-- 14.209680184365492
-- 46.14565729633383
-noise_lag1_autocorr_median: 0.8316372644203692
-template_peak_abs_pct: 4.890286529505878
-template_explains_horn_residual_power_median: 0.6181834753452041
+- 9.188769215846595
+- 14.163940865264102
+- 46.14840399106137
+noise_lag1_autocorr_median: 0.8316862089094944
+noise_sum_max_abs_V: 1.3296153440476622e-06
+template_peak_abs_pct: 4.901815273372271
+template_explains_horn_residual_power_median: 0.6123387122448358
 P_fit_range_label:
-- 0.3031937320615988
+- 0.3041271329279805
 - 0.5393724287376558

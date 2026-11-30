@@ -9,3 +9,9 @@ mc_generation/mc_data/
 # ML: trained weights and real-data export (CLAS data, keep private)
 ml/Models/
 ml/data_real/
+
+# slide deck and its figures (real CLAS data plots; kept local)
+slides/
+
+# CLAS analysis note: real CLAS data figures, kept local (upload to Overleaf / CLAS DB by hand)
+analysis_note/

@@ -6,7 +6,7 @@ unit polarization comes from the cc-free lineshape labels (`../label_dataset/`).
 
 ## Stage 4: parameter library (`stage4_library.py`, ~10 s)
 
-**One library record = one fitted real event.** After the extension below there are 2,316 records from 27 tune segments, 484 of them Stage 3 labels. Everything that is correlated stays together and must be **drawn together**:
+**One library record = one fitted real event.** After the extension below there are 2,316 records from 27 tune segments, 478 of them Stage 3 labels. Everything that is correlated stays together and must be **drawn together**:
 
 | Per record | Source |
 |---|---|
@@ -14,7 +14,7 @@ unit polarization comes from the cc-free lineshape labels (`../label_dataset/`).
 | σ | Gaussian broadening of the segment (3.7–4.8 kHz in label segments) |
 | g, f0 | the event's own fit |
 | k_seg = A(r+1)/P | amplitude per unit polarization of the segment; constant within a segment to 0.2–4 % |
-| Noise | the event's fit residual minus the misfit template (512 bins) |
+| Noise | the event's fit residual minus the zero-sum misfit template (512 bins) |
 | η, wq | fixed, 0.111 and 0.0825 |
 
 **Why records are drawn whole:**
@@ -26,7 +26,8 @@ Mixing circuit, σ, g and k from different events would make unphysical combinat
 **Misfit template:** the median fit residual of the labels, in the signal frame (larger horn on the right), in units of the absorption peak.
 - **Size:** up to ±5 % of the peak at the horns and edges.
 - **Stable:** the same shape for |P| 0.30–0.36, 0.36–0.42 and 0.42–0.56.
-- **Use:** it explains 62 % of the residual power at the horns. The MC adds template × peak, mirrored with the sign of P, so MC signals carry the same misfit as data.
+- **Use:** it explains 61 % of the residual power at the horns. The MC adds template × peak, mirrored with the sign of P, so MC signals carry the same misfit as data.
+- **Zero-sum:** on each sweep grid the template is shifted to zero mean, in the library and in the MC. Real residuals sum to zero (the DC offset is fitted), so a template with nonzero area left −(template area) × sign(source event) in the noise. That part did not flip when the MC used the noise for the other sign: a constant area offset of 0.001–0.003 in P, 1–1.7 % sign asymmetry of the MC area. Fixed: the noise sums to < 1.4 µV, the MC offset is ≤ 0.0003 in P.
 
 **Noise:** the remainder of the residual is real, **coloured** noise.
 - **Spectrum:** lag-1 autocorrelation 0.85, with slow wiggles dominating, plus spikes in the first and last bins.
@@ -34,8 +35,8 @@ Mixing circuit, σ, g and k from different events would make unphysical combinat
 - **Use:** the MC adds real noise samples, not white noise.
 
 **Quality classes:**
-- `label` (484): all parameters trusted.
-- `circuit` (248, mainly the cc −14.5 segments, |P| 0.08–0.43): the circuit and noise are usable; g and k are less certain.
+- `label` (478): all parameters trusted.
+- `circuit` (254, mainly the cc −14.5 segments, |P| 0.08–0.43, plus the 6 transient-cut labels): the circuit and noise are usable; g and k are less certain.
 - `extra` (1,349) and `extra_new_tune` (235), from the extension below: non-plateau events fitted with their segment's shared circuit. They add noise samples and per-event drift. Their P and g are not labels.
 
 **Not used:** the stored-baseline refits (`../baseline_refit/`). They are a different circuit family, and no joint fit chose them.
@@ -58,7 +59,7 @@ Mixing circuit, σ, g and k from different events would make unphysical combinat
 
 | Library after the extension | |
 |---|---|
-| Records | **2,316**: label 484 · circuit 248 · extra 1,349 · extra_new_tune 235 |
+| Records | **2,316**: label 478 · circuit 254 · extra 1,349 · extra_new_tune 235 |
 | Tune segments | 27 |
 | Noise samples | 2,316 (rms 9 / 14 / 46 µV; lag-1 autocorrelation 0.83) |
 
@@ -77,17 +78,19 @@ Per MC sweep:
 
 **The noise is mostly a systematic background pattern of each tune.** It must come from the same segment and must not be sign-flipped as a whole.
 
-| Twin test noise (484 label events, MC from the same record + other noise) | Classifier AUC |
+| Twin test noise (label events, MC from the same record + other noise) | Classifier AUC |
 |---|---|
 | Same segment, plain sample, no flip | 0.46 |
 | Same segment, mean + random-sign difference | 0.43 |
 | Same segment, whole sample sign-flipped | 0.66 (recognisable) |
 | Noise from any segment | 0.74 (recognisable) |
-| **Final generator (both allowed modes)** | **0.45 — indistinguishable from real** |
+| **Final generator (both allowed modes), 478 labels, zero-sum template** | **0.44 — indistinguishable from real** |
 
-All single features have AUC ≤ 0.46: wing rms and autocorrelation, high-frequency noise, peak, area, horn ratio,
+All single features have AUC ≤ 0.47: wing rms and autocorrelation, high-frequency noise, peak, area, horn ratio,
 roughness, background shape. The twin difference is 0.50 × √2 × noise, so the residual is mostly reproducible
 within a tune. Plot: `plots/stage5_check.png`.
+
+**Signal size per unit P** (area of MC sweep − its circuit, / P): equal for + and − to ≤ 0.2 % in every segment, and equal to the real labels' per tune to ≤ 0.15 %.
 
 **Signal segments:** only the 20 segments with a reliable k generate signals (16 label segments + 95, 124, 150, 154).
 The cc −14.5 segments (k from low-P lineshape fits) and segment 121 (no signal) are left out.
@@ -106,6 +109,26 @@ record or noise sample of a val/test tune appears in train.
 - Then: `P`, `Pzz`, `split`, `segment`, `record_id`, `quality`, `noise_id`, `noise_aug`, `A`, `k_seg`, `sigma`, `g`, `f0`, `signal_peak`, `area_chi2`, `noise_rms`, the 9 circuit parameters and `SNR`.
 - `freq.npy` holds the common frequency grid; `manifest.yaml` records the settings and the shards.
 - Speed: 10k sweeps in 19 s on 14 cores. 1M takes ~30 min and ~2.9 GB.
+
+## Comparison with the upstream generator (`compare_upstream.py`, ~1.5 min)
+
+Same real events for both: the upstream templates (`data_creation/fitting/dulya_fits_highest.yaml`, the strongest +/−
+Polarize event of each run file), 114 with a matching raw sweep, 84 of them in our tune segments.
+- **Upstream twin:** built exactly as `signal_generator_rgc.py` does: DulyaFit with the fitted P, the online cc and two Gaussians, × QmeterGain(ξ), + the file's baseline fit, + white noise 2.7e-5 V.
+- **Our twin:** the event fitted with its segment's shared circuit, then our generator.
+
+| | Upstream MC | Our MC |
+|---|---|---|
+| Real-vs-MC classifier AUC (all features) | **1.00** (always recognised) | **0.37** (not recognised) |
+| Strongest single features | wing autocorrelation 0.93, roughness 0.86, high-frequency noise 0.81, background shape 0.71 | all ≤ 0.43 |
+| rms(real − twin), raw sweep | ~6 mV (stored-baseline fit, not the event's own Q-curve) | 5.5 µV |
+| Labels | P = online P (correlation 0.996), 16 of 114 templates with \|P\| > 0.55 | cc-free lineshape P |
+
+Upstream fit quality, for comparison:
+- **Upstream:** NRMSE (residual rms / peak) median 0.017, on the baseline-subtracted, detrended signal, with 9 free shape parameters including two empirical Gaussians.
+- **Ours:** median 0.011, on the full raw sweep.
+
+Plot: `plots/compare_upstream.png`. Slides: `../slides/RGC_training_data.pptx`.
 
 ## Outputs
 

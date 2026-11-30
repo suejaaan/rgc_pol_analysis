@@ -61,6 +61,9 @@ def run_epoch(model, loader, device, opt=None, nll=True, amp=False, max_grad_nor
             p, lv = model(x)
         p, lv = p.float(), lv.float()
         loss = loss_fn(p, lv, y, nll)
+        if train and (not torch.isfinite(loss) or loss.item() > 1e3):
+            opt.zero_grad(set_to_none=True)   # guard (MPS glitch): skip a blown-up batch instead of stepping
+            continue
         if train:
             opt.zero_grad(set_to_none=True)
             loss.backward()
@@ -154,11 +157,12 @@ def main():
         sched.step()
         hist.append({"epoch": ep + 1, "train_loss": tr_loss, "val_loss": va_loss, "train_mae": tr_mae,
                      "val_mae": va_mae, "lr": opt.param_groups[0]["lr"], "seconds": time.time() - te})
-        improved = va_mae < best
+        # only epochs with the NLL term count: during the L1 warm-up the sigma head is still untrained
+        improved = nll and va_mae < best
         if improved:
             best, bad = va_mae, 0
             torch.save(model.state_dict(), model_dir / "best_model.pth")
-        else:
+        elif nll:
             bad += 1
         torch.save({"model": model.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(),
                     "epoch": ep + 1, "best": best, "bad": bad, "hist": hist}, ck)

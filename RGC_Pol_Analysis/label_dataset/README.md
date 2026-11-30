@@ -119,17 +119,20 @@ Six test segments (96, 103, 110, 119, 125, 133) are checked, still with no cc.
 |---|---|
 | **MC closure:** MC through each segment's own fitted circuit at known P = 0.28–0.56 (240 MC events), with white noise or the real residual added. Fitted from the data's own start circuits, never the truth. | Bias **−0.0006**, rms 0.003, flat in P, the same for both signs |
 | **Model variation:** η ± 0.006, wq ± 0.0007, powder grid 128, g limit 1e-4 | Δ\|P\| 1–3 % (segment 133: 5 %). The g bound has no effect. Without the Gaussian, P shifts +0.006…+0.020, but the fit is ×2 worse, so it is excluded. |
-| **Consistency:** P / area within segment and sign | event-to-event jitter 0.8 %, slow drift 1.5 % (max 3.7 %) |
+| **Consistency:** our signal area per unit P (area of fitted model − fitted circuit, / P) within segment and sign | event-to-event jitter 0.8 %, slow drift 1.5 % (max 3.7 %) |
+| **Transient cut:** a plateau is dropped if its area per unit P differs by > 5 % from the other plateaus of the same segment and sign within ±24 h | 2 plateaus, 6 labels: 96/38 (−7.1 %) and 135/111 (+7.3 %), both the first plateau after a microwave sign switch (shape P not settled yet). Slow drifts (≤ 5 % over days, 105/110/112) are kept: P from the shape does not depend on the gain |
 | **Physics sanity** | \|P\| ≤ 0.539, none above 0.55. P changes smoothly: median 0.003/h, max 0.03/h. |
 
-**Total error** (fit ⊕ consistency ⊕ circuit ⊕ model ⊕ closure, per label): median **3.6 %** relative (≈ ±0.014 in P), 90 % of labels below 5.0 %.
+**Labels after Stage 3: 478** (+226 / −252) from 16 segments, \|P\| 0.30–0.54 (median 0.36).
+
+**Total error** (fit ⊕ consistency ⊕ circuit ⊕ model ⊕ closure, per label): median **3.6 %** relative (≈ ±0.014 in P), 90 % of labels below 4.8 %.
 The largest terms are segment consistency and model, each ~2 %. See `plots/stage3_error_budget.png`.
 
-**Open: sign vs the online cc.** Positive-P labels match the online cc (median 1.00). Negative-P labels read 9 % above it (median 1.09).
-- **Not the fitter:** closure is symmetric in sign.
-- **Not a fixed instrumental distortion:** the residual mirrors with the sign of P (`plots/stage3_sign_residuals.png`).
-- **Remaining candidates:** the online area (segment 96: our own area is symmetric to 0.5 %), or a real non-equilibrium state after spin reversal (segment 101, 10 % with both areas; excluded).
-- **Handling:** not added to the error; the 258 negative-P labels are flagged by their sign.
+**Sign vs the online cc: explained by the online area.** Positive-P labels match the online cc (median 1.00), negative-P labels read 9 % above it (1.09).
+- **Not the fitter:** closure is symmetric in sign; the residual mirrors with the sign of P (`plots/stage3_sign_residuals.png`).
+- **Our area is symmetric:** segment 96 (one tune, one stored baseline, P = +0.36 then −0.33): the area of raw − fitted circuit per unit P agrees between the signs to 0.4 %. A matched pair (P +0.337 / −0.337): our areas 0.2030 / 0.2037, online 0.2392 / 0.2219.
+- **The online area** is the sum of `fitsub` = raw − stored baseline − wing polynomial (reproduced to 0.04 %). The stored baseline does not match the current Q-curve (raw − baseline has 10–30× the signal area); the wing polynomial removes most of it, but leaves a constant area of −0.00895 in every segment-96 event (0.0126 in P), the same for both signs. It adds to one sign and subtracts from the other. Removed, the online area per unit P agrees between the signs to 0.65 %; the same offset follows from a fit online = k·(our area) + c.
+- **Consequence:** the online P has a sign-independent offset of ~0.01 in P wherever the stored baseline has drifted; the agreement of the positive labels at 1.00 is partly accidental (offset-corrected: 1.04 for +, 1.03 for −).
 
 ## Outputs
 
@@ -146,7 +149,7 @@ The largest terms are segment consistency and model, each ~2 %. See `plots/stage
 | `results/stage2/labels.csv` | **The labels**: one row per picked event, with P, errors, own parameters, gate flags and online reference columns |
 | `results/stage2/segments.yaml`, `npz_full/` | Shared circuits per segment (best three starts); per-event sweep, model, parts, residual, covariance |
 | `plots/stage2_labels.png` | Per segment: \|P\| and P / online area vs time, labels (blue) and rejected (red) |
-| `results/stage3/labels_final.csv` | **Final labels** (484): P, total error and its components, parameters, reference online values |
+| `results/stage3/labels_final.csv` | **Final labels** (478): P, total error and its components, our signal area and area per unit P, transient-cut deviation, parameters, reference online values |
 | `results/stage3/error_budget.yaml`, `closure.yaml`, `variants.yaml` | Stage 3 numbers |
 | `plots/stage3_error_budget.png` | MC closure, model variation per segment, error budget vs \|P\| |
 | `plots/stage3_sign_residuals.png` | Median fit residual for +P and −P labels (mirror images) |

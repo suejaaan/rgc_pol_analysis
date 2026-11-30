@@ -2,8 +2,11 @@
 
 Terms per label (absolute, on |P|):
   fit        P error from the event fit (covariance, shared circuit fixed)
-  consist    spread of P / online area within the label's segment and sign (relative x |P|): label-to-label
-             consistency, includes slow drifts of the gain/processing not modelled
+  consist    spread of our signal area per unit P (area of raw - fitted circuit, / P) within the label's segment
+             and sign (relative x |P|): label-to-label consistency, includes slow gain drifts not modelled.
+             (Not the online area: it carries a sign-independent offset from the stored-baseline mismatch.)
+Transient cut: a plateau is dropped if its area per unit P differs by > 5 % from the other plateaus of the same
+segment and sign within +-24 h (the first plateau after a microwave sign switch: shape P not settled yet).
   circuit    half the P spread over the best three shared-circuit solutions of the segment (stage 2)
   model      eta, wq, powder grid, g bound variations (stage3_checks.py), per tested segment; other segments
              get the median relative model systematic. The no-Gaussian model is excluded (fit 2x worse).
@@ -23,6 +26,8 @@ import pandas as pd
 import yaml
 
 HERE = Path(__file__).resolve().parent
+TRANSIENT_WINDOW_H = 24      # neighbour plateaus within +-24 h (same segment and sign)
+TRANSIENT_MAX_DEV = 0.05     # plateau area-per-P vs neighbours
 R3 = HERE / "results" / "stage3"
 MODEL_VARIANTS = (("eta_lo", "eta_hi"), ("wq_lo", "wq_hi"), ("nphi_128",), ("g_lo_1e-4",))
 
@@ -33,8 +38,28 @@ def main():
     L["sign"] = np.sign(L["P"]).astype(int)
     L["absP"] = L["P"].abs()
 
-    # consistency: relative spread of P/area within segment and sign
-    sp = L.groupby(["segment", "sign"])["ratio"].agg(lambda x: np.std(x) / abs(np.mean(x)))
+    # our own signal area: sum of (fitted model - fitted circuit) = raw - circuit without the noise (cc-free)
+    L["area_signal"] = [float((z["model"] - z["background"]).sum()) for z in
+                        (np.load(HERE / f"results/stage2/npz_full/event_{r.file[:19]}_{r.index}.npz") for r in L.itertuples())]
+    L["k_area"] = L["area_signal"] / L["P"]
+
+    # transient cut: plateau area-per-P vs neighbouring plateaus (same segment and sign, +-24 h)
+    L["t"] = pd.to_datetime(L["time"])
+    pl = L.groupby(["segment", "plateau"]).agg(t=("t", "median"), k=("k_area", "median"), sign=("sign", "first"),
+                                               n=("P", "size")).reset_index()
+    dev = {}
+    for _, g in pl.groupby(["segment", "sign"]):
+        for i, r in g.iterrows():
+            nb = g[(g.index != i) & ((g["t"] - r["t"]).abs() <= pd.Timedelta(hours=TRANSIENT_WINDOW_H))]
+            dev[(r["segment"], r["plateau"])] = float(r["k"] / nb["k"].median() - 1) if len(nb) else 0.0
+    L["k_local_dev"] = [dev[(s, p)] for s, p in zip(L["segment"], L["plateau"])]
+    cut = L["k_local_dev"].abs() > TRANSIENT_MAX_DEV
+    transient = sorted({(int(s), int(p), round(dev[(s, p)], 3)) for s, p in zip(L["segment"][cut], L["plateau"][cut])})
+    print(f"transient cut: {int(cut.sum())} labels in plateaus {transient}")
+    L = L[~cut].copy()
+
+    # consistency: relative spread of our area per unit P within segment and sign
+    sp = L.groupby(["segment", "sign"])["k_area"].agg(lambda x: np.std(x) / abs(np.mean(x)))
     L["err_consist"] = [sp[(s, g)] * p for s, g, p in zip(L["segment"], L["sign"], L["absP"])]
     L["err_fit"] = L["P_err_fit"]
     L["err_circuit"] = L["P_circuit_syst"]
@@ -66,12 +91,14 @@ def main():
     L["err_total_rel"] = L["err_total"] / L["absP"]
     L["rel_to_online_cc"] = L["ratio"] / L["ref_online_cc"]
     keep = ["time", "file", "index", "segment", "plateau", "P", "err_total", "err_total_rel"] + comps + [
-        "model_tested", "A", "U", "phi_deg", "DC_offset", "f0", "g", "sigma_kHz", "area_chi2", "area_online",
+        "model_tested", "A", "U", "phi_deg", "DC_offset", "f0", "g", "sigma_kHz", "area_chi2", "area_signal", "k_area", "k_local_dev", "area_online",
         "rms_signal_uV", "rms_wings_uV", "g_at_lower", "ref_online_cc", "ref_online_P", "rel_to_online_cc"]
     L[keep].to_csv(R3 / "labels_final.csv", index=False)
 
     budget = {
-        "n_labels": int(len(L)), "n_pos": int((L["P"] > 0).sum()), "n_neg": int((L["P"] < 0).sum()),
+        "n_labels": int(len(L)),
+        "transient_cut": {"window_h": TRANSIENT_WINDOW_H, "max_dev": TRANSIENT_MAX_DEV, "n_removed": int(cut.sum()),
+                          "plateaus_segment_plateau_dev": [list(t) for t in transient]}, "n_pos": int((L["P"] > 0).sum()), "n_neg": int((L["P"] < 0).sum()),
         "absP_range": [float(L["absP"].min()), float(L["absP"].max())],
         "median_abs_error": {k: float(L[k].median()) for k in comps + ["err_total"]},
         "median_rel_total": float(L["err_total_rel"].median()),
